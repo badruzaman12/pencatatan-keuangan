@@ -2,6 +2,11 @@
 
 RuangUang is a personal finance dashboard built with React and Vite. Its browser version is an offline-capable PWA; the Android app displays the same production bundle in a native WebView.
 
+## Live website
+
+The public website is deployed with GitHub Pages from pushes to `main`:
+[RuangUang](https://badruzaman12.github.io/pencatatan-keuangan/).
+
 ## Web development
 
 Install Node.js 22 or newer, then run:
