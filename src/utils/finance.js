@@ -140,12 +140,22 @@ export function formatToolNumber(value, maximumFractionDigits = 2) {
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits }).format(value);
 }
 
-export function formatExchange(rate, amount, direction) {
-  const validRate = Number.isFinite(rate) && rate > 0;
-  const validAmount = Number.isFinite(amount) && amount >= 0;
-  return validRate && validAmount
-    ? formatToolNumber(direction === 'USD_TO_IDR' ? amount * rate : amount / rate)
-    : '—';
+export function convertExchangeAmount(rate, amount, fromCurrency) {
+  const numericAmount = Number(amount);
+  if (
+    !Number.isFinite(rate) || rate <= 0
+    || typeof amount !== 'string' || !amount.trim()
+    || !Number.isFinite(numericAmount) || numericAmount < 0
+    || (fromCurrency !== 'USD' && fromCurrency !== 'IDR')
+  ) return '';
+
+  const converted = fromCurrency === 'USD'
+    ? numericAmount * rate
+    : numericAmount / rate;
+  if (!Number.isFinite(converted)) return '';
+  return fromCurrency === 'USD'
+    ? String(Math.round(converted))
+    : converted.toFixed(2);
 }
 
 export function parseExchangeRateResponse(payload) {

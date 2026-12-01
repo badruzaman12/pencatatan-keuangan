@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  convertExchangeAmount,
   evaluateCalculator,
   formatAmountInput,
   formatCurrency,
@@ -31,6 +32,13 @@ test('exchange rate response accepts a valid USD/IDR quote only', () => {
   );
   assert.equal(parseExchangeRateResponse({ base: 'EUR', date: '2026-11-30', rates: { IDR: 19000 } }), null);
   assert.equal(parseExchangeRateResponse({ base: 'USD', date: '2026-11-30', rates: { IDR: 0 } }), null);
+});
+
+test('exchange conversion works from either currency and rejects invalid values', () => {
+  assert.equal(convertExchangeAmount(18395, '1', 'USD'), '18395');
+  assert.equal(convertExchangeAmount(18395, '1000', 'IDR'), '0.05');
+  assert.equal(convertExchangeAmount(0, '1', 'USD'), '');
+  assert.equal(convertExchangeAmount(18395, '', 'IDR'), '');
 });
 
 test('backup merge deduplicates existing records and leaves the input unchanged', () => {

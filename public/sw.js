@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ruanguang-shell-v4';
+const CACHE_NAME = 'ruanguang-shell-v5';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -23,7 +23,8 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(caches.open(CACHE_NAME).then(async cache => {
     try {
-      const response = await fetch(event.request);
+      const request = new Request(event.request, { cache: 'no-store' });
+      const response = await fetch(request);
       if (response.ok) await cache.put(event.request, response.clone());
       return response;
     } catch (error) {

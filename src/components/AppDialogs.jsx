@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORY_META, EXCHANGE_RATE_CACHE_KEY } from '../constants.js';
 import {
+  convertExchangeAmount,
   evaluateCalculator,
-  formatExchange,
   formatAmountInput,
   formatToolNumber,
   parseExchangeRateResponse
@@ -382,14 +382,17 @@ function CurrencyConverter({ enabled }) {
     }
   });
   const [amount, setAmount] = useState('1');
-  const [direction, setDirection] = useState('USD_TO_IDR');
+  const [sourceCurrency, setSourceCurrency] = useState('USD');
   const [status, setStatus] = useState('loading');
   const [storageWarning, setStorageWarning] = useState(false);
   const rate = snapshot?.rate;
-  const usdToIdr = direction === 'USD_TO_IDR';
-  const result = amount.trim()
-    ? formatExchange(rate, Number(amount), direction)
-    : '—';
+  const convertedAmount = convertExchangeAmount(rate, amount, sourceCurrency);
+  const usdAmount = sourceCurrency === 'USD'
+    ? amount
+    : convertedAmount;
+  const idrAmount = sourceCurrency === 'IDR'
+    ? amount
+    : convertedAmount;
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -462,26 +465,20 @@ function CurrencyConverter({ enabled }) {
           {status === 'error' ? 'Gagal memperbarui' : status === 'refreshing' ? 'Memeriksa...' : status === 'loading' ? 'Memuat kurs...' : 'Kurs otomatis'}
         </span>
       </div>
-      <div className="currency-direction-row">
-        <button
-          id="swap-currency-button"
-          className="currency-direction-button"
-          type="button"
-          aria-label="Tukar arah konversi"
-          onClick={() => {
-            setDirection(current => current === 'USD_TO_IDR' ? 'IDR_TO_USD' : 'USD_TO_IDR');
-            setAmount('');
-          }}
-        >⇅ Tukar arah</button>
-      </div>
       <div className="currency-converter">
         <div className="currency-field">
-          <label htmlFor="exchange-amount">Dari · {usdToIdr ? 'USD' : 'IDR'}</label>
-          <div className="currency-amount"><span>{usdToIdr ? '$' : 'Rp'}</span><input id="exchange-amount" type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></div>
+          <label htmlFor="exchange-usd">USD · Dolar AS</label>
+          <div className="currency-amount"><span>$</span><input id="exchange-usd" type="number" min="0" step="any" inputMode="decimal" value={usdAmount} onChange={event => {
+            setSourceCurrency('USD');
+            setAmount(event.target.value);
+          }} /></div>
         </div>
         <div className="currency-field">
-          <label htmlFor="exchange-result">Ke · {usdToIdr ? 'IDR' : 'USD'}</label>
-          <div className="currency-output"><span>{usdToIdr ? 'Rp' : '$'}</span><output id="exchange-result" aria-live="polite">{result}</output></div>
+          <label htmlFor="exchange-idr">IDR · Rupiah</label>
+          <div className="currency-amount"><span>Rp</span><input id="exchange-idr" type="number" min="0" step="any" inputMode="decimal" value={idrAmount} onChange={event => {
+            setSourceCurrency('IDR');
+            setAmount(event.target.value);
+          }} /></div>
         </div>
       </div>
       <p className={`conversion-caption ${status === 'error' ? 'currency-error' : ''}`}>
@@ -490,7 +487,7 @@ function CurrencyConverter({ enabled }) {
             ? `Koneksi gagal. Menampilkan kurs terakhir per ${formattedDate}.`
             : 'Kurs belum tersedia. Periksa koneksi internet lalu coba lagi.'
           : snapshot
-            ? `Data kurs per ${formattedDate}. Diperbarui saat alat dibuka dan setiap jam.`
+            ? `Isi salah satu kolom; kolom lainnya dikonversi otomatis. Data per ${formattedDate}, diperiksa saat dibuka dan setiap jam.`
             : 'Kurs referensi akan dimuat otomatis saat terhubung ke internet.'}
         {' '}Sumber: Frankfurter.
         {storageWarning && <><br />Kurs terbaru tidak dapat disimpan untuk penggunaan offline.</>}
