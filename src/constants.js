@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'ruanguang-data-v1';
-export const EXCHANGE_RATE_KEY = 'ruanguang-usd-idr-rate-v1';
+export const EXCHANGE_RATE_CACHE_KEY = 'ruanguang-usd-idr-cache-v1';
 
 export const CATEGORY_META = {
   expense: [

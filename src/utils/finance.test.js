@@ -4,7 +4,8 @@ import {
   evaluateCalculator,
   formatAmountInput,
   formatCurrency,
-  mergeBackup
+  mergeBackup,
+  parseExchangeRateResponse
 } from './finance.js';
 
 test('calculator respects operator precedence and rejects division by zero', () => {
@@ -21,6 +22,15 @@ test('currency formatting supports regular and compact dashboard values', () => 
 test('amount entry groups thousands with Indonesian separators', () => {
   assert.equal(formatAmountInput('20000000000000000'), '20.000.000.000.000.000');
   assert.equal(formatAmountInput('1.250.000'), '1.250.000');
+});
+
+test('exchange rate response accepts a valid USD/IDR quote only', () => {
+  assert.deepEqual(
+    parseExchangeRateResponse({ base: 'USD', date: '2026-11-30', rates: { IDR: 18395 } }),
+    { rate: 18395, date: '2026-11-30' }
+  );
+  assert.equal(parseExchangeRateResponse({ base: 'EUR', date: '2026-11-30', rates: { IDR: 19000 } }), null);
+  assert.equal(parseExchangeRateResponse({ base: 'USD', date: '2026-11-30', rates: { IDR: 0 } }), null);
 });
 
 test('backup merge deduplicates existing records and leaves the input unchanged', () => {

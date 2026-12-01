@@ -18,11 +18,11 @@ The app requires Android 8 (API 26) or newer. It does not need a server or a ban
 
 The app selector lists launchable apps installed on the device, so the user can choose any bank without hardcoding bank package names. Android's notification-access setting covers device notifications; the listener checks the selected source package before reading message content and ignores every app that was not selected. For a clear transaction, it immediately discards the message text and keeps only type, amount, date, the source app name, and a deduplication ID derived from the app package, amount, direction, and notification time. OTP and verification-code notifications are excluded. Ambiguous messages are skipped instead of guessed.
 
-Android's special notification-access permission can expose notifications from other apps to the listener service. RuangUang checks the source package before reading a message and does not store or upload notifications from other apps. There is no network permission or server connection in the Android app.
+Android's special notification-access permission can expose notifications from other apps to the listener service. RuangUang checks the source package before reading a message and does not store or upload notifications from other apps. The USD/IDR converter uses the internet only to fetch reference rates from Frankfurter and caches the latest rate on-device; it does not send financial records. There is no app server connection.
 
 This is a locally parsed prototype, not an official bank integration. Bank notification formats differ and can change, so not every bank notification is guaranteed to be recognized. Verify imported records against your bank statement. Existing browser PWA data can be moved through **Cadangkan atau pindahkan data**: save a backup from the PWA, then import that JSON file in the Android app. Import merges data without deleting existing records.
 
-The dashboard also includes a calculator and an offline USD/IDR converter. Enter the exchange rate manually; the app does not fetch or claim a live rate. The dashboard credits **by ABZ** without linking to an external site.
+The dashboard also includes a calculator and an automatically refreshed USD/IDR converter. It fetches the latest available reference rate when opened and hourly while open, and uses the last cached rate when offline. Reference rates may differ from bank or money changer rates. The dashboard credits **by ABZ** without linking to an external site.
 
 ## Play Protect and direct installation
 

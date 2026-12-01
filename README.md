@@ -23,3 +23,5 @@ Create a production bundle with `npm run build`. Vite writes the generated app t
 Open the `android` folder in Android Studio and build the `app` configuration. The Gradle build runs the Vite production build and copies its output into the Android app assets. Node.js and the project dependencies must be available to the Gradle process.
 
 The Android notification listener processes only the apps selected by the user. Data remains local to the device; there is no server or bank login.
+
+The USD/IDR converter fetches reference rates from Frankfurter when online and caches the latest rate on the device for offline use. It does not send financial records.

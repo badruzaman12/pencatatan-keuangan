@@ -148,6 +148,18 @@ export function formatExchange(rate, amount, direction) {
     : '—';
 }
 
+export function parseExchangeRateResponse(payload) {
+  const rate = payload?.rates?.IDR;
+  const date = payload?.date;
+  return payload?.base === 'USD'
+    && Number.isFinite(rate)
+    && rate > 0
+    && typeof date === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? { rate, date }
+    : null;
+}
+
 export function mergeBackup(current, rawBackup) {
   const backup = typeof rawBackup === 'string' ? JSON.parse(rawBackup) : rawBackup;
   if (!backup || backup.version !== 1 || typeof backup !== 'object') {

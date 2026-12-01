@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATEGORY_META, EXCHANGE_RATE_KEY } from '../constants.js';
+import { CATEGORY_META, EXCHANGE_RATE_CACHE_KEY } from '../constants.js';
 import {
   evaluateCalculator,
   formatExchange,
   formatAmountInput,
-  formatToolNumber
+  formatToolNumber,
+  parseExchangeRateResponse
 } from '../utils/finance.js';
 
 function AppDialog({ open, onClose, className = '', id, children }) {
@@ -370,70 +371,135 @@ function Calculator() {
   );
 }
 
-function CurrencyConverter({ onRateError }) {
-  const [rate, setRate] = useState(() => {
+function CurrencyConverter({ enabled }) {
+  const [snapshot, setSnapshot] = useState(() => {
     try {
-      return localStorage.getItem(EXCHANGE_RATE_KEY) || '';
+      const cached = JSON.parse(localStorage.getItem(EXCHANGE_RATE_CACHE_KEY) || 'null');
+      return parseExchangeRateResponse({ base: 'USD', ...cached });
     } catch (error) {
-      console.error('Kurs manual tidak dapat dibaca.', error);
-      return '';
+      console.error('Kurs tersimpan tidak dapat dibaca.', error);
+      return null;
     }
   });
   const [amount, setAmount] = useState('1');
   const [direction, setDirection] = useState('USD_TO_IDR');
-  const rateNumber = Number(rate);
-  const amountNumber = Number(amount);
-  const result = rate.trim() && amount.trim()
-    ? formatExchange(rateNumber, amountNumber, direction)
-    : '—';
+  const [status, setStatus] = useState('loading');
+  const [storageWarning, setStorageWarning] = useState(false);
+  const rate = snapshot?.rate;
   const usdToIdr = direction === 'USD_TO_IDR';
+  const result = amount.trim()
+    ? formatExchange(rate, Number(amount), direction)
+    : '—';
 
   useEffect(() => {
-    try {
-      if (rate.trim()) localStorage.setItem(EXCHANGE_RATE_KEY, rate);
-      else localStorage.removeItem(EXCHANGE_RATE_KEY);
-    } catch (error) {
-      console.error('Kurs manual tidak dapat disimpan.', error);
-      onRateError();
-    }
-  }, [onRateError, rate]);
+    if (!enabled) return undefined;
+    let active = true;
+    let controller;
+    let lastRefreshAt = 0;
+    const refreshInterval = 60 * 60 * 1000;
+
+    const refreshRate = async () => {
+      if (Date.now() - lastRefreshAt < 60 * 1000) return;
+      lastRefreshAt = Date.now();
+      controller = new AbortController();
+      setStatus(current => current === 'updated' ? 'refreshing' : 'loading');
+      try {
+        const response = await fetch('https://api.frankfurter.dev/v1/latest?from=USD&to=IDR', {
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`Permintaan kurs gagal (${response.status}).`);
+        const latest = parseExchangeRateResponse(await response.json());
+        if (!latest) throw new Error('Respons kurs USD/IDR tidak valid.');
+        if (!active) return;
+
+        setSnapshot(latest);
+        setStatus('updated');
+        try {
+          localStorage.setItem(EXCHANGE_RATE_CACHE_KEY, JSON.stringify(latest));
+          setStorageWarning(false);
+        } catch (error) {
+          console.error('Kurs terbaru tidak dapat disimpan.', error);
+          setStorageWarning(true);
+        }
+      } catch (error) {
+        if (!active || error.name === 'AbortError') return;
+        console.error('Kurs USD/IDR terbaru tidak dapat diambil.', error);
+        setStatus('error');
+      }
+    };
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefreshAt >= refreshInterval) {
+        refreshRate();
+      }
+    };
+
+    refreshRate();
+    const intervalId = window.setInterval(refreshRate, refreshInterval);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      controller?.abort();
+    };
+  }, [enabled]);
+
+  const formattedDate = snapshot
+    ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' })
+      .format(new Date(`${snapshot.date}T00:00:00Z`))
+    : '';
 
   return (
     <section className="currency-tool" id="currency-tool" role="tabpanel" aria-labelledby="currency-tab">
-      <label className="field-label" htmlFor="exchange-rate">Kurs manual — 1 USD = berapa rupiah?</label>
-      <div className="rate-input"><span>Rp</span><input id="exchange-rate" type="number" min="0.01" step="any" placeholder="Contoh: 16.500" inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} /></div>
-      <p className="rate-note">Masukkan kurs yang ingin dipakai. Nilai ini tidak diperbarui otomatis.</p>
+      <div className="currency-rate-card">
+        <div>
+          <span className="currency-rate-label">KURS USD / IDR</span>
+          <strong>{rate ? `US$1 = Rp${formatToolNumber(rate)}` : 'Mengambil kurs...'}</strong>
+        </div>
+        <span className={`currency-rate-status ${status}`} aria-live="polite">
+          {status === 'error' ? 'Gagal memperbarui' : status === 'refreshing' ? 'Memeriksa...' : status === 'loading' ? 'Memuat kurs...' : 'Kurs otomatis'}
+        </span>
+      </div>
+      <div className="currency-direction-row">
+        <button
+          id="swap-currency-button"
+          className="currency-direction-button"
+          type="button"
+          aria-label="Tukar arah konversi"
+          onClick={() => {
+            setDirection(current => current === 'USD_TO_IDR' ? 'IDR_TO_USD' : 'USD_TO_IDR');
+            setAmount('');
+          }}
+        >⇅ Tukar arah</button>
+      </div>
       <div className="currency-converter">
         <div className="currency-field">
           <label htmlFor="exchange-amount">Dari · {usdToIdr ? 'USD' : 'IDR'}</label>
           <div className="currency-amount"><span>{usdToIdr ? '$' : 'Rp'}</span><input id="exchange-amount" type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></div>
         </div>
-        <button
-          id="swap-currency-button"
-          className="swap-currency-button"
-          type="button"
-          aria-label="Tukar arah konversi"
-          title="Tukar arah"
-          onClick={() => {
-            setDirection(current => current === 'USD_TO_IDR' ? 'IDR_TO_USD' : 'USD_TO_IDR');
-            setAmount('');
-          }}
-        >⇅</button>
         <div className="currency-field">
           <label htmlFor="exchange-result">Ke · {usdToIdr ? 'IDR' : 'USD'}</label>
           <div className="currency-output"><span>{usdToIdr ? 'Rp' : '$'}</span><output id="exchange-result" aria-live="polite">{result}</output></div>
         </div>
       </div>
-      <p className="conversion-caption">
-        {rateNumber > 0 && Number.isFinite(rateNumber)
-          ? `1 USD = Rp${formatToolNumber(rateNumber)} · kurs manual`
-          : 'Masukkan kurs manual untuk menghitung konversi.'}
+      <p className={`conversion-caption ${status === 'error' ? 'currency-error' : ''}`}>
+        {status === 'error'
+          ? snapshot
+            ? `Koneksi gagal. Menampilkan kurs terakhir per ${formattedDate}.`
+            : 'Kurs belum tersedia. Periksa koneksi internet lalu coba lagi.'
+          : snapshot
+            ? `Data kurs per ${formattedDate}. Diperbarui saat alat dibuka dan setiap jam.`
+            : 'Kurs referensi akan dimuat otomatis saat terhubung ke internet.'}
+        {' '}Sumber: Frankfurter.
+        {storageWarning && <><br />Kurs terbaru tidak dapat disimpan untuk penggunaan offline.</>}
       </p>
     </section>
   );
 }
 
-function ToolsDialogContent({ onClose, onRateError }) {
+function ToolsDialogContent({ onClose, open }) {
   const [activeTab, setActiveTab] = useState('calculator');
   return (
     <>
@@ -446,15 +512,15 @@ function ToolsDialogContent({ onClose, onRateError }) {
         <button className={`segment ${activeTab === 'currency' ? 'selected' : ''}`} id="currency-tab" type="button" role="tab" aria-selected={activeTab === 'currency'} onClick={() => setActiveTab('currency')}>USD ↔ IDR</button>
       </div>
       <div hidden={activeTab !== 'calculator'}><Calculator /></div>
-      <div hidden={activeTab !== 'currency'}><CurrencyConverter onRateError={onRateError} /></div>
+      <div hidden={activeTab !== 'currency'}><CurrencyConverter enabled={open && activeTab === 'currency'} /></div>
     </>
   );
 }
 
-export function ToolsDialog({ open, onClose, onRateError }) {
+export function ToolsDialog({ open, onClose }) {
   return (
     <AppDialog id="tools-dialog" open={open} onClose={onClose} className="tools-dialog">
-      <ToolsDialogContent onClose={onClose} onRateError={onRateError} />
+      <ToolsDialogContent onClose={onClose} open={open} />
     </AppDialog>
   );
 }

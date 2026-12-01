@@ -60,9 +60,6 @@ function App() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(''), 2600);
   }, []);
-  const showRateStorageError = useCallback(() => {
-    showToast('Kurs belum tersimpan di perangkat.');
-  }, [showToast]);
 
   const commitData = useCallback(nextData => {
     try {
@@ -537,7 +534,6 @@ function App() {
       <ToolsDialog
         open={dialogs.tools}
         onClose={() => setDialogOpen('tools', false)}
-        onRateError={showRateStorageError}
       />
       <div id="toast" className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">{toast}</div>
     </div>
